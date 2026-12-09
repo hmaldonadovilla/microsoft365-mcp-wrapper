@@ -1,0 +1,23 @@
+{
+  "name": "microsoft365-mcp-wrapper",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@softeria/ms-365-mcp-server": "0.179.1",
+    "@modelcontextprotocol/sdk": "1.32.2"
+  },
+  "scripts": {
+    "start": "bash ./run.sh serve",
+    "login": "bash ./run.sh login",
+    "verify": "bash ./run.sh verify",
+    "permissions": "bash ./run.sh permissions",
+    "check": "bash ./run.sh check",
+    "test": "node --test session-core.test.mjs",
+    "session": "bash ./run.sh session-start",
+    "status": "bash ./run.sh session-status"
+  }
+}

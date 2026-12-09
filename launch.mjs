@@ -1,0 +1,13 @@
+import { spawn } from 'node:child_process';
+import { join } from 'node:path';
+import { settings, root } from './settings.mjs';
+const [mode = 'serve', ...extra] = process.argv.slice(2);
+const sessionModes = { 'session-start': 'start', 'session-status': 'status', 'session-stdio': 'stdio', 'session-call': 'call', 'session-stop': 'stop' };
+const flags = { serve: [], login: ['--login'], 'login-browser': ['--login', '--auth-browser'], verify: ['--verify-login'], permissions: ['--list-permissions'], accounts: ['--list-accounts'] };
+if (!(mode in flags) && !['check','token-test','read-sharepoint'].includes(mode) && !(mode in sessionModes)) throw new Error('Usage: run.sh serve|login|login-browser|verify|permissions|accounts|token-test|read-sharepoint|check [--live]');
+if (!['check','session-call','read-sharepoint'].includes(mode) && extra.length) throw new Error('Unexpected arguments.');
+const cfg = settings();
+const child = spawn(process.execPath, mode in sessionModes ? [join(root, 'session.mjs'), sessionModes[mode], ...extra] : mode === 'read-sharepoint' ? [join(root, 'read-sharepoint.mjs'), ...extra] : mode === 'token-test' ? [join(root, 'token-test.mjs')] : mode === 'check' ? [join(root, 'check.mjs'), ...extra] : [...cfg.args, ...flags[mode].filter(flag => !cfg.args.includes(flag))], { cwd: root, env: cfg.env, stdio: 'inherit' });
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
+child.on('error', error => { console.error(error.message); process.exitCode = 1; });
+child.on('exit', (code, signal) => { process.exitCode = code ?? (signal ? 1 : 0); });

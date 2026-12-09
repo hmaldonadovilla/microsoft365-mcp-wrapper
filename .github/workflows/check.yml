@@ -1,0 +1,43 @@
+name: Wrapper checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Check startup without a Microsoft account
+        shell: bash
+        run: |
+          profile_dir=$(mktemp -d "${RUNNER_TEMP}/ms365.XXXXXX")
+          export MS365_CONFIG_FILE="$profile_dir/config.json"
+          cp config.example.json "$MS365_CONFIG_FILE"
+          trap 'bash run.sh session-stop' EXIT
+          bash run.sh check
+          bash run.sh check --session
+          bash run.sh session-status | node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { readFileSync } from "node:fs";
+            const status = JSON.parse(readFileSync(0, "utf8"));
+            assert.equal(status.connected, false);
+            assert.equal(status.reason, "token_required");
+            const renewal = new URL(status.renewalUrl);
+            assert.equal(renewal.hostname, "127.0.0.1");
+            const page = await fetch(renewal);
+            assert.equal(page.status, 200);
+            assert.match(await page.text(), /name="token"/);
+          '
